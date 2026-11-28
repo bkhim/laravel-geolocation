@@ -33,11 +33,25 @@ php artisan vendor:publish --tag=geolocation-migrations
 php artisan migrate
 ```
 
-This creates the `user_login_locations` and `geolocation_ip_blocklist` tables. Edit the published files in `database/migrations/` to customize them before running.
+This creates the `user_login_locations`, `geolocation_ip_blocklist`, and `geolocation_login_attempts` tables. Edit the published files in `database/migrations/` to customize them before running.
 
 ---
 
 ## Core Security Features
+
+### Suspicious Login Detection
+
+Zero-config login scoring is included in v4.8. The default actions only write an
+audit log; emails and blocking are opt-in:
+
+```env
+GEOLOCATION_LOGIN_SECURITY_ENABLED=true
+GEOLOCATION_LOGIN_SECURITY_AUTO_RECORD=true
+```
+
+See [Suspicious Login Detection](login-security.md) for checks, presets,
+actions, fingerprints, drivers, events, and the upgrade path.
+
 
 ### Proxy/VPN/Tor Detection
 

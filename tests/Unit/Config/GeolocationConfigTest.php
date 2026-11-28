@@ -137,3 +137,55 @@ it('reads the gdpr consent settings from the environment', function () {
         ]);
     }
 });
+
+it('defaults login security to enabled with standard thresholds', function () {
+    $config = loadGeolocationConfig();
+
+    expect($config['login_security']['enabled'])->toBeTrue()
+        ->and($config['login_security']['auto_record'])->toBeTrue()
+        ->and($config['login_security']['skip_remembered'])->toBeTrue()
+        ->and($config['login_security']['thresholds'])->toBe(['medium' => 40, 'high' => 70])
+        ->and($config['login_security']['geolocation']['driver'])->toBe('default')
+        ->and($config['login_security']['ip_reputation']['driver'])->toBe('null')
+        ->and($config['login_security']['actions'])->toBe([
+            'medium' => [\Bkhim\Geolocation\Actions\LogAction::class],
+            'high' => [\Bkhim\Geolocation\Actions\LogAction::class],
+        ])
+        ->and($config['login_security']['block']['error_key'])->toBe('email');
+});
+
+it('reads login security settings from the environment', function () {
+    setGeoEnv([
+        'GEOLOCATION_LOGIN_SECURITY_ENABLED' => 'false',
+        'GEOLOCATION_LOGIN_SECURITY_AUTO_RECORD' => 'false',
+        'GEOLOCATION_LOGIN_SECURITY_SKIP_REMEMBERED' => 'false',
+        'GEOLOCATION_LOGIN_SECURITY_MEDIUM_THRESHOLD' => '25',
+        'GEOLOCATION_LOGIN_SECURITY_HIGH_THRESHOLD' => '60',
+        'GEOLOCATION_LOGIN_SECURITY_GEO_DRIVER' => 'null',
+        'GEOLOCATION_LOGIN_SECURITY_REPUTATION_DRIVER' => 'tor',
+        'GEOLOCATION_LOGIN_SECURITY_PRUNE_DAYS' => '30',
+    ]);
+
+    try {
+        $config = loadGeolocationConfig();
+
+        expect($config['login_security']['enabled'])->toBeFalse()
+            ->and($config['login_security']['auto_record'])->toBeFalse()
+            ->and($config['login_security']['skip_remembered'])->toBeFalse()
+            ->and($config['login_security']['thresholds'])->toBe(['medium' => '25', 'high' => '60'])
+            ->and($config['login_security']['geolocation']['driver'])->toBeNull()
+            ->and($config['login_security']['ip_reputation']['driver'])->toBe('tor')
+            ->and($config['login_security']['prune_after_days'])->toBe('30');
+    } finally {
+        clearGeoEnv([
+            'GEOLOCATION_LOGIN_SECURITY_ENABLED',
+            'GEOLOCATION_LOGIN_SECURITY_AUTO_RECORD',
+            'GEOLOCATION_LOGIN_SECURITY_SKIP_REMEMBERED',
+            'GEOLOCATION_LOGIN_SECURITY_MEDIUM_THRESHOLD',
+            'GEOLOCATION_LOGIN_SECURITY_HIGH_THRESHOLD',
+            'GEOLOCATION_LOGIN_SECURITY_GEO_DRIVER',
+            'GEOLOCATION_LOGIN_SECURITY_REPUTATION_DRIVER',
+            'GEOLOCATION_LOGIN_SECURITY_PRUNE_DAYS',
+        ]);
+    }
+});

@@ -4,7 +4,7 @@ This package includes comprehensive tests using Pest PHP.
 
 ## Running Tests
 
-The suite currently contains **188 tests / 367 assertions**.
+The suite currently contains **253 tests / 570 assertions**.
 
 ```bash
 # Run all tests
@@ -16,6 +16,24 @@ vendor/bin/pest tests/Unit/Providers/IpApiTest.php
 # Run with coverage (requires xdebug/pcov)
 vendor/bin/pest --coverage
 ```
+
+## Database matrix
+
+The migration and full suite are exercised against SQLite, MySQL 8, and
+PostgreSQL 16. CI starts both database services and runs the suite with
+`DB_CONNECTION=mysql` and `DB_CONNECTION=pgsql`.
+
+```bash
+DB_CONNECTION=mysql DB_HOST=127.0.0.1 DB_DATABASE=geolocation_test \
+DB_USERNAME=geo DB_PASSWORD=geo vendor/bin/pest --ci
+
+DB_CONNECTION=pgsql DB_HOST=127.0.0.1 DB_DATABASE=geolocation_test \
+DB_USERNAME=geo DB_PASSWORD=geo vendor/bin/pest --ci
+```
+
+Tests clean up the package tables after each test, so the shared CI database
+stays isolated. `Http::preventStrayRequests()` is enabled globally; a test that
+forgets to fake an HTTP call fails instead of reaching a provider.
 
 ## Test Structure
 
@@ -30,6 +48,11 @@ tests/
 │   │   └── Middleware/
 │   │       ├── GeoMiddlewareTest.php
 │   │       └── GeoRateLimitMiddlewareTest.php
+│   ├── Security/       # login attempts, checks, actions, fingerprints, reputation
+│   ├── Database/LoginAttemptsMigrationTest.php  # SQLite/MySQL/Postgres
+│   ├── Listeners/      # auth-event recording
+│   ├── Boost/SkillTest.php  # agent skill front matter + reference links
+│   ├── Console/PruneOldDataCommandTest.php
 │   ├── Config/
 │   │   └── GeolocationConfigTest.php
 │   ├── Console/GeolocationCommandTest.php

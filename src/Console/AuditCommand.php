@@ -52,7 +52,7 @@ class AuditCommand extends Command
             ->whereNotNull('country_code')
             ->select(DB::raw('COUNT(DISTINCT user_id) as cnt, country_code'))
             ->groupBy('country_code')
-            ->having('cnt', '=', 1)
+            ->havingRaw('COUNT(DISTINCT user_id) = 1')
             ->count();
 
         $proxyLogins = (clone $logins)->where('is_proxy', true)->count();

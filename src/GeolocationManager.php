@@ -304,6 +304,26 @@ class GeolocationManager
     }
 
     /**
+     * Create Cloudflare driver instance.
+     *
+     * @return LookupInterface
+     */
+    protected function createCloudflareDriver($config)
+    {
+        return new Providers\Cloudflare;
+    }
+
+    /**
+     * Create Null (privacy) driver instance.
+     *
+     * @return LookupInterface
+     */
+    protected function createNullDriver($config)
+    {
+        return new Providers\NullDriver;
+    }
+
+    /**
      * Clear geolocation cache.
      */
     public function clearCache(?string $ip = null, ?string $provider = null): bool

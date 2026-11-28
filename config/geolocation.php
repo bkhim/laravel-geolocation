@@ -1,6 +1,22 @@
 <?php
 
+use Bkhim\Geolocation\Mail\SuspiciousLoginMail;
 use Bkhim\Geolocation\Models\LoginHistory;
+use Bkhim\Geolocation\Models\LoginAttempt;
+use Bkhim\Geolocation\Actions\LogAction;
+use Bkhim\Geolocation\Checks\CountryCheck;
+use Bkhim\Geolocation\Checks\CredentialStuffingCheck;
+use Bkhim\Geolocation\Checks\FailedAttemptsCheck;
+use Bkhim\Geolocation\Checks\ImpossibleTravelCheck;
+use Bkhim\Geolocation\Checks\IpReputationCheck;
+use Bkhim\Geolocation\Checks\MultipleCountriesCheck;
+use Bkhim\Geolocation\Checks\NewCountryCheck;
+use Bkhim\Geolocation\Checks\NewDeviceCheck;
+use Bkhim\Geolocation\Checks\NewIpCheck;
+use Bkhim\Geolocation\Checks\SuspiciousUserAgentCheck;
+use Bkhim\Geolocation\Checks\UnusualTimeCheck;
+use Bkhim\Geolocation\Fingerprinters\UserAgentFingerprinter;
+use Bkhim\Geolocation\Presets\DefaultPreset;
 
 return [
 
@@ -237,6 +253,32 @@ return [
 
         /*
         |----------------------------------------------------------------------
+        | Cloudflare Provider Configuration
+        |----------------------------------------------------------------------
+        |
+        | Reads Cloudflare's visitor location headers from the current request.
+        | No external API call. Requires trusted proxies and the "Add visitor
+        | location headers" managed transform for city/coordinates.
+        |
+        */
+        'cloudflare' => [
+            'driver' => 'cloudflare',
+        ],
+
+        /*
+        |----------------------------------------------------------------------
+        | Null Provider Configuration
+        |----------------------------------------------------------------------
+        |
+        | Privacy driver: returns only the IP address, never contacts a service.
+        |
+        */
+        'null' => [
+            'driver' => 'null',
+        ],
+
+        /*
+        |----------------------------------------------------------------------
         | Future Provider Example
         |----------------------------------------------------------------------
         |
@@ -400,6 +442,109 @@ return [
                 'enabled' => env('GEOLOCATION_GDPR_ROUTES_ENABLED', false),
                 'give' => env('GEOLOCATION_GDPR_ROUTE_GIVE', '/consent/accept'),
                 'withdraw' => env('GEOLOCATION_GDPR_ROUTE_WITHDRAW', '/consent/withdraw'),
+            ],
+        ],
+    ],
+
+
+    /*
+    |--------------------------------------------------------------------------
+    | Login Security (suspicious login detection)
+    |--------------------------------------------------------------------------
+    |
+    | Scores every login attempt with a set of checks, maps the score to a
+    | risk level and runs the configured actions. The default is an audit log;
+    | email notifications and blocking are opt-in. Disable the automatic
+    | listeners with GEOLOCATION_LOGIN_SECURITY_ENABLED=false.
+    |
+    */
+    'login_security' => [
+        'enabled' => env('GEOLOCATION_LOGIN_SECURITY_ENABLED', true),
+
+        // Record logins automatically from Laravel's Login/Failed events.
+        'auto_record' => env('GEOLOCATION_LOGIN_SECURITY_AUTO_RECORD', true),
+
+        // Ignore "remember me" re-authentication (not a new login).
+        'skip_remembered' => env('GEOLOCATION_LOGIN_SECURITY_SKIP_REMEMBERED', true),
+
+        // Preset class: DefaultPreset, MonitorOnlyPreset, NonePreset or your own.
+        'preset' => DefaultPreset::class,
+
+        'thresholds' => [
+            'medium' => env('GEOLOCATION_LOGIN_SECURITY_MEDIUM_THRESHOLD', 40),
+            'high' => env('GEOLOCATION_LOGIN_SECURITY_HIGH_THRESHOLD', 70),
+        ],
+
+        // Check => score when flagged. Disable a check with `false`.
+        'checks' => [
+            NewDeviceCheck::class => 25,
+            NewIpCheck::class => 10,
+            NewCountryCheck::class => 30,
+            MultipleCountriesCheck::class => 40,
+            ImpossibleTravelCheck::class => 60,
+            CountryCheck::class => 50,
+            FailedAttemptsCheck::class => 30,
+            CredentialStuffingCheck::class => 40,
+            UnusualTimeCheck::class => 15,
+            SuspiciousUserAgentCheck::class => 20,
+            IpReputationCheck::class => 50,
+        ],
+
+        // Options passed to individual checks (merged with check defaults).
+        'check_options' => [
+            // CountryCheck::class => ['allow' => ['BE', 'NL'], 'block' => ['KP']],
+            // ImpossibleTravelCheck::class => ['max_speed' => 1000],
+            // FailedAttemptsCheck::class => ['max_failures' => 5, 'window_minutes' => 15],
+        ],
+
+        // Extra checks (must implement SecurityCheck).
+        'custom_checks' => [],
+
+        // Actions per risk level, run in order. The default only writes an
+        // audit log: no surprise emails or blocked logins on upgrade. Add
+        // NotifyUserAction and/or BlockLoginAction (last) when ready.
+        'actions' => [
+            'medium' => [LogAction::class],
+            'high' => [LogAction::class],
+        ],
+
+        'device_fingerprinter' => UserAgentFingerprinter::class,
+        'mailable' => SuspiciousLoginMail::class,
+
+        // LoginAttempt model (swap for your own subclass if needed).
+        'model' => LoginAttempt::class,
+
+        'prune_after_days' => env('GEOLOCATION_LOGIN_SECURITY_PRUNE_DAYS', 365),
+
+        // Skip a duplicate successful record for the same user/guard within
+        // this many seconds (double submits, repeat Login events). 0 disables.
+        'dedupe_seconds' => 2,
+
+        'notify' => [
+            'enabled' => env('GEOLOCATION_LOGIN_SECURITY_NOTIFY', true),
+        ],
+
+        // Used by BlockLoginAction when a high-risk login is rejected.
+        'block' => [
+            'error_key' => env('GEOLOCATION_LOGIN_SECURITY_BLOCK_FIELD', 'email'),
+            'message' => env(
+                'GEOLOCATION_LOGIN_SECURITY_BLOCK_MESSAGE',
+                'This sign-in was blocked for security reasons.'
+            ),
+        ],
+
+        'geolocation' => [
+            // default | null | cloudflare | any configured provider key
+            'driver' => env('GEOLOCATION_LOGIN_SECURITY_GEO_DRIVER', 'default'),
+            'cache_ttl' => env('GEOLOCATION_LOGIN_SECURITY_GEO_TTL', 604800),
+        ],
+
+        'ip_reputation' => [
+            // null | tor | abuseipdb
+            'driver' => env('GEOLOCATION_LOGIN_SECURITY_REPUTATION_DRIVER', 'null'),
+            'cache_ttl' => env('GEOLOCATION_LOGIN_SECURITY_REPUTATION_TTL', 86400),
+            'tor' => [
+                'list_url' => env('GEOLOCATION_TOR_LIST_URL', 'https://check.torproject.org/torbulkexitlist'),
             ],
         ],
     ],

@@ -1,6 +1,26 @@
 # CLI Commands
 
-The package registers five Artisan commands for security management, maintenance and troubleshooting. They are available automatically after install (no manual registration).
+The package registers six Artisan commands for installation, security management, maintenance and troubleshooting. They are available automatically after install (no manual registration).
+
+---
+
+## `geolocation:install`
+
+Publish the config and migrations, then optionally run them.
+
+```bash
+# Publish and offer to migrate
+php artisan geolocation:install
+
+# Publish only
+php artisan geolocation:install --no-migrate
+
+# Overwrite published files
+php artisan geolocation:install --force
+```
+
+Equivalent to publishing `geolocation-config` and `geolocation-migrations`
+separately. See [Upgrading to v4.8](../upgrading.md) for existing apps.
 
 ---
 
@@ -97,29 +117,35 @@ If the login-history table has not been migrated yet, the command says so and ex
 
 ## `geolocation:prune`
 
-Remove old login history and expired IP blocklist entries.
+Remove old login history, old login attempts and expired IP blocklist entries.
 
 ```bash
 # Preview
 php artisan geolocation:prune --dry-run
 
-# Delete using the configured retention window
+# Delete using the configured retention windows
 php artisan geolocation:prune
 
-# Override the retention period for this run
+# Override the login-history retention for this run
 php artisan geolocation:prune --days=90
 
-# Keep expired blocklist rows (login history only)
+# Keep expired blocklist rows
 php artisan geolocation:prune --keep-blocks
+
+# Keep all login attempts (history and blocks only)
+php artisan geolocation:prune --keep-attempts
 ```
 
 Retention is configured with:
 
 ```env
 GEOLOCATION_LOGIN_RETENTION_DAYS=30
+GEOLOCATION_LOGIN_SECURITY_PRUNE_DAYS=365
 ```
 
-or `config/geolocation.php` → `user_trait.login_history_retention_days`.
+or `config/geolocation.php` → `user_trait.login_history_retention_days` and
+`login_security.prune_after_days`. Laravel's `model:prune` also works for
+`LoginAttempt` because it uses `MassPrunable`.
 
 ---
 

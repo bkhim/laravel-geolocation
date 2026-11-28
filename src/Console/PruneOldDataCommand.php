@@ -3,17 +3,20 @@
 namespace Bkhim\Geolocation\Console;
 
 use Bkhim\Geolocation\Models\IpBlocklist;
+use Bkhim\Geolocation\Models\LoginAttempt;
 use Bkhim\Geolocation\Models\LoginHistory;
 use Illuminate\Console\Command;
+use Illuminate\Support\Facades\Schema;
 
 class PruneOldDataCommand extends Command
 {
     protected $signature = 'geolocation:prune
                             {--dry-run : Show what would be deleted without deleting}
-                            {--days= : Override the configured login-history retention period}
-                            {--keep-blocks : Do not remove expired IP blocklist entries}';
+                            {--days= : Override the login-history retention period}
+                            {--keep-blocks : Do not remove expired IP blocklist entries}
+                            {--keep-attempts : Do not remove old login attempts}';
 
-    protected $description = 'Prune old login history and expired IP blocklist entries';
+    protected $description = 'Prune old login history, attempts and expired IP blocklist entries';
 
     public function handle(): int
     {
@@ -22,6 +25,11 @@ class PruneOldDataCommand extends Command
 
         $cutoff = now()->subDays($retentionDays);
         $dryRun = (bool) $this->option('dry-run');
+
+        $attemptDays = (int) config('geolocation.login_security.prune_after_days', 365);
+        $attemptCutoff = now()->subDays($attemptDays);
+        $attemptModel = LoginAttempt::resolveModel();
+        $hasAttempts = Schema::hasTable((new $attemptModel)->getTable());
 
         // --- Login history -------------------------------------------------
         $logins = LoginHistory::where('occurred_at', '<', $cutoff)->count();
@@ -32,6 +40,17 @@ class PruneOldDataCommand extends Command
             $this->line("Login history older than {$retentionDays} days: {$logins} record(s).");
         }
 
+        // --- Login attempts ------------------------------------------------
+        $attempts = 0;
+
+        if ($hasAttempts && ! $this->option('keep-attempts')) {
+            $attempts = $attemptModel::where('created_at', '<=', $attemptCutoff)->count();
+
+            if ($attempts > 0) {
+                $this->line("Login attempts older than {$attemptDays} days: {$attempts} record(s).");
+            }
+        }
+
         // --- Expired IP blocks --------------------------------------------
         $blocks = $this->option('keep-blocks') ? 0 : IpBlocklist::where('blocked_until', '<=', now())->count();
 
@@ -39,7 +58,7 @@ class PruneOldDataCommand extends Command
             $this->line("Expired IP blocklist entries: {$blocks}.");
         }
 
-        if ($logins === 0 && $blocks === 0) {
+        if ($logins === 0 && $attempts === 0 && $blocks === 0) {
             return self::SUCCESS;
         }
 
@@ -54,9 +73,13 @@ class PruneOldDataCommand extends Command
         }
 
         $deletedLogins = $logins > 0 ? LoginHistory::where('occurred_at', '<', $cutoff)->delete() : 0;
+        $deletedAttempts = $attempts > 0 ? $attemptModel::where('created_at', '<=', $attemptCutoff)->delete() : 0;
         $deletedBlocks = $blocks > 0 ? IpBlocklist::where('blocked_until', '<=', now())->delete() : 0;
 
-        $this->info("Deleted {$deletedLogins} login record(s) and {$deletedBlocks} expired block(s).");
+        $this->info(
+            "Deleted {$deletedLogins} login record(s), {$deletedAttempts} login attempt(s) ".
+            "and {$deletedBlocks} expired block(s)."
+        );
 
         return self::SUCCESS;
     }

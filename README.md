@@ -28,7 +28,7 @@ Detect location, personalize experiences, prevent fraud, and secure logins — a
 ## Trusted By Developers
 
 - 1,000+ installs and growing
-- 188 tests passing
+- 253 tests passing
 - Built for Laravel 12-13
 - PHP 8.2, 8.3, 8.4, 8.5 compatible
 - MIT Licensed
@@ -98,6 +98,52 @@ echo $location->getCountry(); // "United States"
 
 ---
 
+## Suspicious Login Detection
+
+Add the package and every login is scored automatically (no controller code):
+
+- 11 checks: new device, new IP, new country, multiple countries, impossible
+  travel, country allow/block, failed attempts, credential stuffing, unusual
+  time, suspicious user agent, IP reputation.
+- Presets (`DefaultPreset`, `MonitorOnlyPreset`, `NonePreset`), configurable
+  thresholds, and actions (log by default; notify, block, custom are opt-in).
+  Upgrades cannot email or lock users out unless you configure that explicitly.
+- Device fingerprints (user-agent or cookie), geolocation drivers
+  (`default`, `cloudflare`, `null`), Tor/AbuseIPDB reputation.
+- Events, `assess()` dry runs, manual recording for token APIs.
+
+See [docs/security/login-security.md](docs/security/login-security.md).
+
+### Compared with spatie/laravel-suspicious-login
+
+| | This package | spatie/laravel-suspicious-login |
+|---|---|---|
+| Zero-config login scoring | ✅ | ✅ |
+| Checks / presets / actions | ✅ 11 checks | ✅ 12 checks |
+| Device fingerprints | ✅ | ✅ |
+| Geolocation providers | **6 + cloudflare/null** | 2 + cloudflare/null |
+| Geo-blocking middleware | ✅ | ❌ |
+| Country rate limiting | ✅ | ❌ |
+| GDPR consent + anonymization | ✅ | ❌ |
+| Timezone / currency personalization | ✅ | ❌ |
+| Failed logins / credential stuffing | ✅ | ✅ |
+| Manual `assess()` / token flows | ✅ | ✅ |
+
+## AI Coding Agents
+
+The package ships [Laravel Boost](https://github.com/laravel/boost) guidelines and
+agent skills, so tools like Claude Code, Cursor, and Copilot can work with the
+real API instead of guessing:
+
+- `laravel-geolocation` — installation, lookups, providers, caching, traits,
+  middleware, privacy, and operations.
+- `detecting-suspicious-logins` — login scoring, presets, checks, actions,
+  fingerprints, reputation drivers, events, retention, and test recipes.
+
+Run `php artisan boost:install` and select the package, or read the skills
+directly from `vendor/bkhim/laravel-geolocation/resources/boost/`. See
+[docs/ai-agents.md](docs/ai-agents.md).
+
 ## Use Cases
 
 | Use Case | How It Helps |
@@ -118,6 +164,7 @@ echo $location->getCountry(); // "United States"
 - [API Reference](docs/api-reference.md)
 - [Addons](docs/addons/gdpr-consent.md)
 - [Testing](docs/testing.md)
+- [AI Coding Agents](docs/ai-agents.md)
 - [Contributing](docs/contributing.md)
 
 ---

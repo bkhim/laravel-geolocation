@@ -4,6 +4,7 @@ use Bkhim\Geolocation\GeolocationDetails;
 use Bkhim\Geolocation\GeolocationException;
 use Bkhim\Geolocation\GeolocationManager;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Http;
 
 it('can instantiate geolocation manager', function () {
     $config = config('geolocation');
@@ -66,11 +67,24 @@ it('uses fallback when primary provider fails', function () {
             'max_attempts' => 2,
         ],
     ]);
+    Http::fake([
+        'ipinfo.io/*' => Http::response([], 500),
+        'ipapi.co/*' => Http::response([
+            'ip' => '8.8.8.8',
+            'city' => 'Mountain View',
+            'region' => 'California',
+            'country_code' => 'US',
+            'country_name' => 'United States',
+            'latitude' => 37.386,
+            'longitude' => -122.0838,
+        ]),
+    ]);
+
     $cache = Cache::driver();
     $manager = new GeolocationManager($config, $cache);
 
     // When fallback is enabled and primary (ipinfo) fails,
-    // it should try ipapi which doesn't need an API key
+    // it should try ipapi which doesn't need an API key.
     $result = $manager->lookup('8.8.8.8');
     expect($result)->toBeInstanceOf(GeolocationDetails::class);
     expect($result->getCountryCode())->toBe('US');

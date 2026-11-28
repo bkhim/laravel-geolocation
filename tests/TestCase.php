@@ -46,6 +46,10 @@ abstract class TestCase extends BaseTestCase
     {
         parent::setUp();
 
+        // Fail loudly if a test accidentally reaches a real provider or
+        // reputation API. Tests must use Http::fake().
+        Http::preventStrayRequests();
+
         app('cache')->flush();
     }
 

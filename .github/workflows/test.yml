@@ -56,3 +56,72 @@ jobs:
 
       - name: Run tests
         run: vendor/bin/pest --ci --colors=always
+
+  database:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        database: [mysql, pgsql]
+    name: "Database ${{ matrix.database }}"
+
+    services:
+      mysql:
+        image: mysql:8.0
+        env:
+          MYSQL_ROOT_PASSWORD: root
+          MYSQL_DATABASE: geolocation_test
+          MYSQL_USER: geo
+          MYSQL_PASSWORD: geo
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="mysqladmin ping -h 127.0.0.1 -u root -proot"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=10
+
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_DB: geolocation_test
+          POSTGRES_USER: geo
+          POSTGRES_PASSWORD: geo
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd="pg_isready -U geo -d geolocation_test"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=10
+
+    env:
+      DB_CONNECTION: ${{ matrix.database }}
+      DB_HOST: 127.0.0.1
+      DB_PORT: ${{ matrix.database == 'mysql' && '3306' || '5432' }}
+      DB_DATABASE: geolocation_test
+      DB_USERNAME: geo
+      DB_PASSWORD: geo
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Setup PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.4'
+          extensions: fileinfo, bcmath, mbstring, pdo_mysql, pdo_pgsql, pdo_sqlite, curl
+          coverage: none
+          tools: composer:v2
+
+      - name: Validate composer.json
+        run: composer validate --no-check-publish
+
+      - name: Install dependencies
+        run: composer install --no-progress --prefer-dist --optimize-autoloader
+
+      - name: Run tests
+        run: vendor/bin/pest --ci --colors=always

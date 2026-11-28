@@ -119,6 +119,30 @@ Rate limits accept either an integer or an array:
 ],
 ```
 
+## Login security
+
+```env
+GEOLOCATION_LOGIN_SECURITY_ENABLED=true
+GEOLOCATION_LOGIN_SECURITY_AUTO_RECORD=true
+GEOLOCATION_LOGIN_SECURITY_SKIP_REMEMBERED=true
+GEOLOCATION_LOGIN_SECURITY_MEDIUM_THRESHOLD=40
+GEOLOCATION_LOGIN_SECURITY_HIGH_THRESHOLD=70
+GEOLOCATION_LOGIN_SECURITY_GEO_DRIVER=default   # default | null | cloudflare | provider
+GEOLOCATION_LOGIN_SECURITY_REPUTATION_DRIVER=null # null | tor | abuseipdb
+GEOLOCATION_LOGIN_SECURITY_PRUNE_DAYS=365
+# Only used when NotifyUserAction is in the action list.
+GEOLOCATION_LOGIN_SECURITY_NOTIFY=true
+# Only used when BlockLoginAction is in the action list.
+GEOLOCATION_LOGIN_SECURITY_BLOCK_FIELD=email
+GEOLOCATION_LOGIN_SECURITY_BLOCK_MESSAGE="This sign-in was blocked for security reasons."
+```
+
+The default medium/high actions write an audit log only. Add `NotifyUserAction`
+for emails and `BlockLoginAction` last for blocking. The `login_security` block
+in `config/geolocation.php` also controls checks, their weights, the device
+fingerprinter, the mailable and the LoginAttempt model. See
+[Suspicious Login Detection](../security/login-security.md).
+
 ## User traits
 
 ```env

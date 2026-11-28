@@ -24,28 +24,45 @@ return [
 ];
 ```
 
-## Publish Configuration
+## Install
 
-Publish the configuration file to customize your settings:
+The install command publishes the config and migrations and offers to run them:
 
 ```bash
-php artisan vendor:publish --provider="Bkhim\Geolocation\GeolocationServiceProvider" --tag=geolocation-config
+php artisan geolocation:install
 ```
 
-This creates `config/geolocation.php` where you can configure providers, caching, and addons.
-
-## Run Migrations
-
-The package includes database tables for security features (login tracking, IP blocklist). Publish and run them:
+To publish only, or to publish manually:
 
 ```bash
+php artisan geolocation:install --no-migrate
+
+# Equivalent manual steps
+php artisan vendor:publish --tag=geolocation-config
 php artisan vendor:publish --tag=geolocation-migrations
 php artisan migrate
 ```
 
-This creates the `user_login_locations` and `geolocation_ip_blocklist` tables.
+This creates `config/geolocation.php` and the security tables:
+`user_login_locations`, `geolocation_ip_blocklist`, and
+`geolocation_login_attempts`.
 
-To customize the migrations, edit them in `database/migrations/` before running `php artisan migrate`.
+To customize the migrations, edit them in `database/migrations/` before running
+`php artisan migrate`. Do not edit migrations that have already run in
+production; add a new migration instead.
+
+## Upgrading an existing install
+
+Publish and run the new migration, then clear cached config:
+
+```bash
+php artisan vendor:publish --tag=geolocation-migrations
+php artisan migrate
+php artisan config:clear
+```
+
+See [Upgrading to v4.8](../upgrading.md) for opt-outs, rollback, and safety if
+code deploys before the migration.
 
 ## Requirements
 

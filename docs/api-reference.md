@@ -89,6 +89,105 @@ php artisan geolocation:cache optimize
 
 ---
 
+## LoginSecurity Facade
+
+`Bkhim\Geolocation\Facades\LoginSecurity` (alias `LoginSecurity`) manages the
+suspicious-login pipeline. The default actions only write an audit log;
+notifications and blocking are opt-in.
+
+### `recordSuccessfulLogin($user, $guard = null, $request = null, $properties = [])`
+
+Records, locates, scores, dispatches events, and runs actions. Returns `null`
+when the attempts table is missing.
+
+```php
+$attempt = LoginSecurity::recordSuccessfulLogin(
+    $user,
+    guard: 'api',
+    request: $request,
+    properties: ['token_name' => 'mobile'],
+);
+
+if ($attempt?->isSuspicious()) {
+    // Require MFA, refuse a token, ...
+}
+```
+
+### `recordFailedLogin($user = null, $identifier = null, $guard = null, $request = null, $properties = [])`
+
+Stores a failed attempt with a SHA-256 identifier hash. Only known identifier
+keys are used; passwords are never hashed or stored.
+
+```php
+LoginSecurity::recordFailedLogin(
+    user: null,
+    identifier: $request->input('email'),
+    guard: 'web',
+    request: $request,
+);
+```
+
+### `assess(LoginAttempt $attempt, ?SecurityPreset $preset = null)`
+
+Scores an attempt without saving, dispatching events, or running actions.
+
+```php
+$preview = LoginSecurity::assess($candidateAttempt);
+$preview->risk_score;
+```
+
+### `locate(string $ip)`
+
+Returns `?GeolocationDetails` for a public IP using the configured login-security
+driver (`default`, `cloudflare`, `null`, or a provider key).
+
+### `determinePresetUsing(Closure $resolver)`
+
+Chooses a preset per attempt. Return a `SecurityPreset` instance or class-string;
+return `NonePreset` to skip scoring instead of returning `null`.
+
+```php
+LoginSecurity::determinePresetUsing(fn ($attempt) => $shouldSkip
+    ? \Bkhim\Geolocation\Presets\NonePreset::class
+    : config('geolocation.login_security.preset'));
+```
+
+### `presetFor(LoginAttempt $attempt)`
+
+Resolves the preset without scoring. `enabled()` and `autoRecord()` report the
+current listener state.
+
+---
+
+## LoginAttempt Model
+
+`Bkhim\Geolocation\Models\LoginAttempt` uses the
+`geolocation_login_attempts` table by default. Configure a subclass with
+`login_security.model`; history and pruning follow that model.
+
+| Method / scope | Description |
+|---|---|
+| `successful()` | Successful authentication, even if later blocked |
+| `suspicious()` | Medium or high risk |
+| `isSuccessful()`, `isSuspicious()`, `isHighRisk()`, `isBlocked()` | Instance checks |
+| `reasonMessages()` | Stored human-readable reasons |
+| `ipAddress()` | Exact in-memory IP, otherwise the stored/masked IP |
+| `authenticatable()` | Polymorphic user relation |
+| `prunable()` | `MassPrunable` query using `prune_after_days` |
+
+```php
+$recent = LoginAttempt::query()
+    ->whereMorphedTo('authenticatable', $user)
+    ->successful()
+    ->latest()
+    ->limit(10)
+    ->get();
+```
+
+`LoginAttemptRecorded`, `SuspiciousLoginDetected`, and `LoginBlocked` expose
+`$loginAttempt`. See [Suspicious Login Detection](security/login-security.md)
+and the [Events](features/events.md) reference.
+
 ## GeolocationDetails Methods
 
 ### Basic Location

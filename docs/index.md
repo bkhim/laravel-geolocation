@@ -46,10 +46,12 @@ echo $details->isProxy(); // false
 1. [Installation](getting-started/installation.md) - Install the package
 2. [Configuration](getting-started/configuration.md) - Environment variables
 3. [Quick Start](getting-started/quick-start.md) - Your first lookup
+4. [AI Coding Agents](ai-agents.md) - Boost guidelines and agent skills
 
 ### Security (Recommended)
 
 - [Security Overview](security/overview.md) - Complete security guide
+- [Suspicious Login Detection](security/login-security.md) - Zero-config login scoring, actions, events
 - [Anomaly Detection](security/anomaly-detection.md) - Detect impossible travel, new locations
 - [MFA Integration](security/mfa-integration.md) - Trigger 2FA on suspicious logins
 - [Risk Scoring](security/risk-scoring.md) - Calculate user risk scores
@@ -131,7 +133,7 @@ Route::middleware('geo.security')->group(function () {
 
 - PHP 8.2 – 8.5
 - Laravel 12.x - 13.x
-- 187 tests / 365 assertions
+- 253 tests / 570 assertions
 
 ---
 

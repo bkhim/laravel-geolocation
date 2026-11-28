@@ -1,6 +1,6 @@
 {
     "name": "bkhim/laravel-geolocation",
-    "version": "4.7.0",
+    "version": "4.8.0",
     "description": "Laravel geolocation with built-in fraud prevention, risk scoring, MFA triggers, IP blocking, threat intelligence, and security auditing. 6 providers (IP2Location.io, MaxMind, IpInfo, IpStack, IpApi, IpGeolocation), proxy/VPN/Tor detection, login tracking, timezone/currency personalization for Laravel 12-13 on PHP 8.2+",
     "keywords": [
         "geolocation",
@@ -44,7 +44,9 @@
         "illuminate/routing": "^12.0|^13.0",
         "illuminate/support": "^12.0|^13.0",
         "guzzlehttp/guzzle": "^7.15.2",
-        "geoip2/geoip2": "^3.4"
+        "geoip2/geoip2": "^3.4",
+        "illuminate/auth": "^12.0|^13.0",
+        "illuminate/validation": "^12.0|^13.0"
     },
     "require-dev": {
         "orchestra/testbench": "^10.2|^11.0|^12.0|^13.0",
@@ -81,7 +83,8 @@
                 "IpAnonymizer": "Bkhim\\Geolocation\\Facades\\IpAnonymizer",
                 "LocationConsentManager": "Bkhim\\Geolocation\\Facades\\LocationConsentManager",
                 "GeoAnomalyDetector": "Bkhim\\Geolocation\\Facades\\GeoAnomalyDetector",
-                "ThreatIntelligence": "Bkhim\\Geolocation\\Facades\\ThreatIntelligence"
+                "ThreatIntelligence": "Bkhim\\Geolocation\\Facades\\ThreatIntelligence",
+                "LoginSecurity": "Bkhim\\Geolocation\\Facades\\LoginSecurity"
             }
         }
     },

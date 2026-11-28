@@ -2,7 +2,185 @@
 
 Migration guides for upgrading between versions.
 
+## Upgrading to v4.8
+
+v4.8 adds **automatic suspicious-login detection** (login attempts, risk
+scoring, fingerprints, actions, events). Existing geolocation features are
+unchanged; the upgrade is additive and backwards compatible.
+
+> **Login security is enabled by default, but the default actions only write
+> an audit log.** After you upgrade and run the migration, successful logins
+> are recorded and scored. The package does **not** email users or block logins
+> unless you add `NotifyUserAction` / `BlockLoginAction`. This keeps an upgrade
+> from surprising users or locking anyone out.
+
+### Recommended rollout for existing apps
+
+1. Deploy with the defaults or `'preset' => MonitorOnlyPreset::class`.
+2. Publish and run the migration and clear cached config.
+3. Review the score and reasons in `geolocation_login_attempts` / the audit log
+   for a few days.
+4. Add `NotifyUserAction` to medium/high risk when you are ready for emails.
+5. Add `BlockLoginAction` last for high risk only after tuning.
+
+### 1. Update the package
+
+```bash
+composer update bkhim/laravel-geolocation
+```
+
+### 2. Publish and run the new migration (required)
+
+The package adds one table: `geolocation_login_attempts`.
+
+```bash
+php artisan vendor:publish --tag=geolocation-migrations
+php artisan migrate
+```
+
+Existing migrations use `Schema::hasTable()` guards, so publishing them again is
+safe. The new table is additive; nothing existing is altered or dropped.
+
+### 3. Clear cached config (required if you run `config:cache`)
+
+```bash
+php artisan config:clear
+# production:
+php artisan config:cache
+```
+
+`mergeConfigFrom()` only merges top-level keys. The new `login_security` block
+is therefore available automatically even with an older published
+`config/geolocation.php`; republish only if you want the documented defaults in
+your own file:
+
+```bash
+php artisan vendor:publish --tag=geolocation-config --force
+```
+
+> Republishing overwrites your customised config. Prefer adding the
+> `login_security` block manually, or diff the published file first.
+
+### 4. Verify
+
+```bash
+php artisan geolocation:audit
+php artisan geolocation:cache info
+```
+
+Then log in once. A row should appear in `geolocation_login_attempts` with a
+score and level. `LoginAttemptRecorded` fires for every attempt.
+
+### Safety if you deploy code before running the migration
+
+The auth listeners check for the table before writing and log one warning:
+
+```
+Geolocation login security is enabled but the login_attempts table is missing.
+Run: php artisan vendor:publish --tag=geolocation-migrations && php artisan migrate
+```
+
+Logins continue to work normally. Once migrated, no restart is needed in normal
+PHP-FPM setups; clear the config cache if you cached it. Restart Octane,
+RoadRunner, Swoole, or other long-lived workers so the new listeners load.
+
+### Opting out or observing first
+
+To defer the feature entirely:
+
+```env
+GEOLOCATION_LOGIN_SECURITY_ENABLED=false
+```
+
+This disables the automatic `Login`/`Failed` listeners. Manual calls through
+`LoginSecurity::recordSuccessfulLogin()` / `recordFailedLogin()` still work.
+
+To record and score without the audit log or any other action:
+
+```php
+'preset' => \Bkhim\Geolocation\Presets\MonitorOnlyPreset::class,
+```
+
+The default actions only write an audit log. They never email or block a login.
+To enable notifications, append `NotifyUserAction`; to block, append
+`BlockLoginAction` last:
+
+```php
+'actions' => [
+    'medium' => [
+        \Bkhim\Geolocation\Actions\LogAction::class,
+        \Bkhim\Geolocation\Actions\NotifyUserAction::class,
+    ],
+    'high' => [
+        \Bkhim\Geolocation\Actions\LogAction::class,
+        \Bkhim\Geolocation\Actions\NotifyUserAction::class,
+        \Bkhim\Geolocation\Actions\BlockLoginAction::class,
+    ],
+],
+```
+
+If you add `NotifyUserAction`, you can mute only the email while keeping the
+score and other actions:
+
+```env
+GEOLOCATION_LOGIN_SECURITY_NOTIFY=false
+```
+
+or only record:
+
+```php
+'preset' => \Bkhim\Geolocation\Presets\NonePreset::class,
+```
+
+`NonePreset` also skips fingerprints and location lookups. Prefer
+`MonitorOnlyPreset` if you may enable checks later; otherwise existing devices
+can look new.
+
+### If you already call `recordLoginLocation()`
+
+That trait method writes to `user_login_locations` and is unchanged. The new
+pipeline writes to `geolocation_login_attempts`. They do not double-score.
+Choose one for your security decisions, or keep both (history vs attempts).
+
+### Rollback
+
+```bash
+php artisan migrate:rollback --step=1
+```
+
+This drops `geolocation_login_attempts` (its `down()` is reversible). Disable
+`login_security` if you roll back before redeploying older code.
+
+### Retention and privacy
+
+- `GEOLOCATION_LOGIN_SECURITY_PRUNE_DAYS` (default 365) controls attempt
+  retention. `geolocation:prune` and `model:prune` both remove old attempts.
+- Stored login IPs follow `user_trait.anonymization_mode`; failed identifiers
+  are stored only as SHA-256 hashes.
+- Use `GEOLOCATION_LOGIN_SECURITY_GEO_DRIVER=null` for fully offline lookups.
+
+### New environment variables (all optional)
+
+```env
+GEOLOCATION_LOGIN_SECURITY_ENABLED=true
+GEOLOCATION_LOGIN_SECURITY_AUTO_RECORD=true
+GEOLOCATION_LOGIN_SECURITY_SKIP_REMEMBERED=true
+GEOLOCATION_LOGIN_SECURITY_MEDIUM_THRESHOLD=40
+GEOLOCATION_LOGIN_SECURITY_HIGH_THRESHOLD=70
+GEOLOCATION_LOGIN_SECURITY_GEO_DRIVER=default
+GEOLOCATION_LOGIN_SECURITY_REPUTATION_DRIVER=null
+GEOLOCATION_LOGIN_SECURITY_PRUNE_DAYS=365
+GEOLOCATION_LOGIN_SECURITY_NOTIFY=true
+GEOLOCATION_LOGIN_SECURITY_BLOCK_FIELD=email
+GEOLOCATION_LOGIN_SECURITY_BLOCK_MESSAGE="This sign-in was blocked for security reasons."
+```
+
+### Breaking changes
+
+None. Existing classes, events, traits, commands and config keys keep working.
+
 ## Upgrading to v4.7
+
 
 ### Behaviour changes
 

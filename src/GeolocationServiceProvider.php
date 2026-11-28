@@ -10,14 +10,22 @@ use Bkhim\Geolocation\Addons\Middleware\SecurityCheckMiddleware;
 use Bkhim\Geolocation\Console\AuditCommand;
 use Bkhim\Geolocation\Console\CacheCommand;
 use Bkhim\Geolocation\Console\GeolocationCommand;
+use Bkhim\Geolocation\Console\InstallCommand;
 use Bkhim\Geolocation\Console\PruneOldDataCommand;
 use Bkhim\Geolocation\Console\UpdateMaxMindCommand;
 use Bkhim\Geolocation\Contracts\AuditLoggerInterface;
+use Bkhim\Geolocation\Contracts\DeviceFingerprinter;
+use Bkhim\Geolocation\Fingerprinters\UserAgentFingerprinter;
 use Bkhim\Geolocation\Events\LoginLocationRecorded;
 use Bkhim\Geolocation\Listeners\CheckLoginSecurity;
+use Bkhim\Geolocation\Listeners\RecordAuthLoginAttempts;
 use Bkhim\Geolocation\Services\AnomalyDetector;
 use Bkhim\Geolocation\Services\AuditLogger;
+use Bkhim\Geolocation\Services\IpReputation\IpReputationManager;
+use Bkhim\Geolocation\Services\LoginSecurityManager;
 use Bkhim\Geolocation\Services\ThreatIntelligenceService;
+use Illuminate\Auth\Events\Failed;
+use Illuminate\Auth\Events\Login;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\ServiceProvider;
 
@@ -71,6 +79,16 @@ class GeolocationServiceProvider extends ServiceProvider
         // Register shared services
         $this->app->singleton(AnomalyDetector::class);
         $this->app->singleton(ThreatIntelligenceService::class);
+        $this->app->singleton(LoginSecurityManager::class);
+        $this->app->singleton(IpReputationManager::class);
+
+        $this->app->bind(DeviceFingerprinter::class, function ($app) {
+            $class = config('geolocation.login_security.device_fingerprinter', UserAgentFingerprinter::class);
+
+            return is_string($class) && class_exists($class)
+                ? $app->make($class)
+                : new UserAgentFingerprinter;
+        });
 
         // Register addons if enabled
         $this->registerAddons();
@@ -99,8 +117,9 @@ class GeolocationServiceProvider extends ServiceProvider
         // Create the directory if it doesn't exist
         $this->ensureStorageDirectoryExists();
 
-        // Load translations
+        // Load translations and mail views
         $this->loadTranslationsFrom(__DIR__.'/../translations', 'geolocation');
+        $this->loadViewsFrom(__DIR__.'/../resources/views', 'geolocation');
 
         // Register console commands
         if ($this->app->runningInConsole()) {
@@ -110,6 +129,7 @@ class GeolocationServiceProvider extends ServiceProvider
                 AuditCommand::class,
                 UpdateMaxMindCommand::class,
                 PruneOldDataCommand::class,
+                InstallCommand::class,
             ]);
         }
 
@@ -117,6 +137,13 @@ class GeolocationServiceProvider extends ServiceProvider
         // trait) so security events are not dispatched multiple times.
         if (config('geolocation.security.events_enabled', true)) {
             Event::listen(LoginLocationRecorded::class, CheckLoginSecurity::class);
+        }
+
+        // Record and score logins from Laravel's own auth events.
+        if (config('geolocation.login_security.enabled', true)
+            && config('geolocation.login_security.auto_record', true)) {
+            Event::listen(Login::class, [RecordAuthLoginAttempts::class, 'handleLogin']);
+            Event::listen(Failed::class, [RecordAuthLoginAttempts::class, 'handleFailed']);
         }
 
         $this->bootAddons();

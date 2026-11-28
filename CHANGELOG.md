@@ -1,14 +1,86 @@
 # Changelog
 
-## [Unreleased]
+## [v4.8.0] - 2026-11-28
+
+### Added — Suspicious login detection
+
+- **Automatic login recording and scoring.** Listens to Laravel's `Login` and
+  `Failed` events and scores successful logins with no controller code.
+  Remember-me re-authentication is skipped. Opt out with
+  `GEOLOCATION_LOGIN_SECURITY_ENABLED=false` or `..._AUTO_RECORD=false`.
+- **`LoginAttempt` model + migration** (`geolocation_login_attempts`): score,
+  risk level, reasons, device fingerprint, location, guard, identifier hash,
+  blocked flag, custom properties. Casts, scopes, `isSuspicious()` and
+  `MassPrunable`.
+- **11 checks**: new device, new IP, new country, multiple countries,
+  impossible travel, country allow/block, failed attempts, credential stuffing,
+  unusual time, suspicious user agent, IP reputation. Extensible via the
+  `SecurityCheck` contract and `custom_checks`.
+- **Presets and actions**: `DefaultPreset`, `MonitorOnlyPreset`, `NonePreset`,
+  per-login resolver, configurable thresholds, `NotifyUserAction`,
+  `BlockLoginAction`, `LogAction`, custom `SecurityAction`.
+- **Device fingerprints**: `UserAgentFingerprinter` (version-stripped) and
+  `CookieFingerprinter` (HTTP-only hashed cookie), configurable and replaceable.
+- **Geolocation drivers for login security**: existing providers plus new
+  `cloudflare` (visitor headers, no external call) and `null` (offline/private).
+- **IP reputation drivers**: `null`, `tor` (bulk exit list, cached) and
+  `abuseipdb` (existing threat intelligence), with caching.
+- **Manual API**: `LoginSecurity::recordSuccessfulLogin()`,
+  `recordFailedLogin()`, `assess()` (score without saving), `locate()`,
+  `determinePresetUsing()`.
+- **Events**: `LoginAttemptRecorded`, `SuspiciousLoginDetected`, `LoginBlocked`.
+- **`geolocation:install`** command (publishes config + migrations, optional
+  migrate). `geolocation:prune` now prunes attempts and supports
+  `--keep-attempts`; `model:prune` works via `MassPrunable`.
+- **LoginAttempt mail** and configurable mailable for notifications.
 
 ### Fixed
 
+- **The login-attempts migration now works on MySQL and PostgreSQL.** The
+  auto-generated polymorphic index name was 72 characters; MySQL/PostgreSQL
+  reject identifiers over 64/63. It now uses the short
+  `geo_attempts_authenticatable` name. The full suite runs against SQLite,
+  MySQL 8, and PostgreSQL 16 in CI.
+- **Upgrade-safe actions by default.** Medium/high risk log to the audit trail
+  only. Existing apps are not emailed or blocked on upgrade; add
+  `NotifyUserAction` / `BlockLoginAction` explicitly.
+- **`BlockLoginAction` now actually rejects the login.** It marks the attempt,
+  logs out, invalidates the session, and throws a `ValidationException`
+  (`block.error_key` / `block.message`), so `Auth::attempt()` does not finish.
+  Previously the session guard re-authenticated the user after the event.
+- **Custom `LoginAttempt` models are now used everywhere.** History queries and
+  `geolocation:prune` resolve `login_security.model` instead of always querying
+  the base model/table.
+- **Failed-login identifiers can no longer be a password.** Only known keys
+  (`email`, `username`, `name`, `phone`, `login`, `identifier`) are hashed;
+  the old `reset($credentials)` fallback was removed.
+- **`geolocation:audit` is PostgreSQL-safe.** The `HAVING cnt = ...` alias was
+  replaced with the aggregate expression.
 - **PHP 8.2 CI job failed on the sliding-TTL test.** PHP 8.2 resolves Laravel
   12, which has no `Cache::touch()`; the trait correctly falls back to a fixed
   TTL, so the test now skips itself when the store has no `touch()` support.
   Added an explicit test covering the no-`touch()` fallback so the Laravel 12
   path stays asserted.
+
+### Documentation
+
+- New `docs/security/login-security.md` (checks, presets, actions,
+  fingerprints, drivers, manual API, events, privacy, Spatie mapping).
+- New **Upgrading to v4.8** guide covering the required migration, cached
+  config, safety if code deploys before migrating, opt-outs, rollback,
+  retention and privacy. No breaking changes.
+- README feature section and comparison table; config/env reference updated.
+- Laravel Boost guideline and two agent skills (`laravel-geolocation`,
+  `detecting-suspicious-logins`) with task-specific references for checks,
+  actions, drivers, recording, operations, and upgrades. New
+  `docs/ai-agents.md`; CI test guards skill front matter and reference links.
+
+### Tests
+
+- 253 tests / 570 assertions (was 188 / 367), including the full login-security
+  pipeline, checks, actions, fingerprints, reputation, auth listeners,
+  environment config, pruning, a real `Auth::attempt()` session guard, custom
+  attempt models, and the migration on SQLite, MySQL 8, and PostgreSQL 16.
 
 ## [v4.7.0] - 2026-11-11
 
