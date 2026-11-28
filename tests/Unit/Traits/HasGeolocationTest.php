@@ -22,6 +22,8 @@ class TestGeolocationUser extends Model
 }
 
 beforeEach(function () {
+    Schema::dropIfExists('test_users');
+    Schema::dropIfExists('user_login_locations');
     Schema::create('test_users', function ($table) {
         $table->id();
         $table->string('name');

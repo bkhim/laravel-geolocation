@@ -5,6 +5,7 @@ use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Schema;
 
 beforeEach(function () {
+    Schema::dropIfExists('user_login_locations');
     Schema::create('user_login_locations', function ($table) {
         $table->id();
         $table->unsignedBigInteger('user_id');

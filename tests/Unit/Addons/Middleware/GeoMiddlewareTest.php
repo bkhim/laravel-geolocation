@@ -9,6 +9,7 @@ use Illuminate\Support\Facades\Schema;
 use Symfony\Component\HttpKernel\Exception\HttpException;
 
 beforeEach(function () {
+    Schema::dropIfExists('geolocation_ip_blocklist');
     Schema::create('geolocation_ip_blocklist', function ($table) {
         $table->id();
         $table->string('ip', 45)->unique();

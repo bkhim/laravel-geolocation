@@ -6,6 +6,8 @@ use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
 
 beforeEach(function () {
+    Schema::dropIfExists('user_login_locations');
+    Schema::dropIfExists('geolocation_ip_blocklist');
     createLoginAttemptsTable();
 
     if (! Schema::hasTable('user_login_locations')) {
@@ -32,6 +34,8 @@ beforeEach(function () {
 
 afterEach(function () {
     dropLoginAttemptsTable();
+    Schema::dropIfExists('user_login_locations');
+    Schema::dropIfExists('geolocation_ip_blocklist');
 });
 
 it('prunes old login attempts as part of geolocation:prune', function () {

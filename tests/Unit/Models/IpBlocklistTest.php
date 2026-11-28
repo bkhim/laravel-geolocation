@@ -4,6 +4,7 @@ use Bkhim\Geolocation\Models\IpBlocklist;
 use Illuminate\Support\Facades\Schema;
 
 beforeEach(function () {
+    Schema::dropIfExists('geolocation_ip_blocklist');
     Schema::create('geolocation_ip_blocklist', function ($table) {
         $table->id();
         $table->string('ip', 45)->unique();
