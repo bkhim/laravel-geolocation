@@ -1,5 +1,11 @@
 # Changelog
 
+## [v4.8.1] - 2026-11-29
+
+### Fixed
+
+- **Test isolation in the database matrix.** `IpBlocklistTest`, `AnomalyDetectorTest`, `GeoMiddlewareTest`, `GeolocationCommandTest`, `PruneOldDataCommandTest`, and `HasGeolocationTest` each now drop their tables before creating them, so the shared MySQL/PostgreSQL CI database stays isolated per test.
+
 ## [v4.8.0] - 2026-11-28
 
 ### Added — Suspicious login detection
